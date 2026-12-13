@@ -1,0 +1,29 @@
+name: cineflow_mobile
+description: "CINEFLOW Customer Mobile Application (Android & iOS)"
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.13.5
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  get: ^4.6.6
+  dio: ^5.7.0
+  flutter_secure_storage: ^9.2.2
+  shared_preferences: ^2.3.4
+  qr_flutter: ^4.1.0
+  connectivity_plus: ^6.1.0
+  intl: ^0.20.0
+  firebase_core: ^3.12.1
+  firebase_messaging: ^15.2.4
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true

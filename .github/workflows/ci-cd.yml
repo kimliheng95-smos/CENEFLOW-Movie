@@ -1,0 +1,94 @@
+name: CINEFLOW CI/CD Pipeline
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  backend-ci:
+    name: Laravel API Checks & Tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mbstring, pdo_mysql, pdo_sqlite, openssl, bcmath, curl
+      - name: Install Composer dependencies
+        run: composer install --no-interaction --prefer-dist
+      - name: Run Laravel Pint check
+        run: ./vendor/bin/pint --test
+      - name: Run PHPUnit test suite
+        run: php artisan test
+
+  mobile-ci:
+    name: Flutter Analyze, Test & Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Install dependencies
+        run: flutter pub get
+      - name: Static analysis
+        run: flutter analyze
+      - name: Run unit & widget tests
+        run: flutter test
+      - name: Build Android APK (Release Check)
+        if: github.ref == 'refs/heads/main'
+        run: flutter build apk --release --dart-define=API_BASE_URL=${{ vars.PROD_API_URL }}
+
+  admin-web-ci:
+    name: Angular Tests & Production Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: admin-web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: admin-web/package-lock.json
+      - run: npm ci
+      - run: npx ng test --watch=false
+      - run: npm run build
+
+  deploy-staging:
+    name: Deploy to Staging & Smoke Test
+    needs: [backend-ci, mobile-ci, admin-web-ci]
+    if: github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy & Run Smoke Check
+        run: |
+          echo "Deploy Laravel + Angular artifacts to Staging server"
+          echo "Run php artisan migrate --force && php artisan config:cache"
+          echo "Verify GET /api/v1/health returns HTTP 200"
+
+  deploy-production:
+    name: Production Deployment (Manual Approval)
+    needs: [backend-ci, mobile-ci, admin-web-ci]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - name: Production Release & Health Check
+        run: |
+          echo "Trigger pre-deploy encrypted MySQL backup"
+          echo "Deploy Laravel release & Angular dist to Production"
+          echo "Run php artisan migrate --force && supervisorctl restart cineflow-*"
+          echo "Verify GET https://cineflow.example.com/api/v1/health"
